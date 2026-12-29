@@ -16,7 +16,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
 <script>
 /* Официальный плеер YouTube для приложения на телевизоре.
  * Адрес: ?v=<номер ролика>&t=<секунда>&cc=<1 — с субтитрами>. Приложение присылает { to: 'ivplay-player', cmd: play|pause|seek|cc, value },
- * страница отвечает { from: 'ivplay-player', state, time, duration, title, author } или { error }. */
+ * страница отвечает { from: 'ivplay-player', hello } сразу после загрузки, затем { state, time, duration, title, author } или { error }. */
 (function () {
   var q = {}, player = null, ready = false, cc = false;
   location.search.slice(1).split('&').forEach(function (x) { var p = x.split('='); q[p[0]] = decodeURIComponent(p[1] || ''); });
@@ -24,6 +24,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
   cc = q.cc === '1';
 
   function send(o) { o.from = 'ivplay-player'; if (parent !== window) parent.postMessage(JSON.stringify(o), '*'); }
+  send({ hello: true });   // страница дошла; если этого нет, приложение загрузит её заново
   /* YouTube сам включает автоматические субтитры; показываем их, только если зритель просил */
   function captions() { try { if (cc) player.loadModule('captions'); else player.unloadModule('captions'); } catch (x) { /* у ролика их нет */ } }
   function state() {
