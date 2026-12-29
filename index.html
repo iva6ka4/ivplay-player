@@ -20,11 +20,14 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
 (function () {
   var q = {}, player = null, ready = false, cc = false;
   location.search.slice(1).split('&').forEach(function (x) { var p = x.split('='); q[p[0]] = decodeURIComponent(p[1] || ''); });
-  if (!/^[\w-]{11}$/.test(q.v || '')) return;
   cc = q.cc === '1';
 
   function send(o) { o.from = 'ivplay-player'; if (parent !== window) parent.postMessage(JSON.stringify(o), '*'); }
   send({ hello: true });   // страница дошла; если этого нет, приложение загрузит её заново
+  /* sw.js сохраняет страницу на устройстве. Без ролика её открывают заранее, только ради этого */
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(function () { return navigator.serviceWorker.ready; }).then(function () { send({ saved: true }); }, function () { /* работаем без сохранения */ });
+  if (!/^[\w-]{11}$/.test(q.v || '')) return;
+
   /* YouTube сам включает автоматические субтитры; показываем их, только если зритель просил */
   function captions() { try { if (cc) player.loadModule('captions'); else player.unloadModule('captions'); } catch (x) { /* у ролика их нет */ } }
   function state() {
