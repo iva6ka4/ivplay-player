@@ -15,14 +15,17 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
 <div id="p"></div>
 <script>
 /* Официальный плеер YouTube для приложения на телевизоре.
- * Адрес: ?v=<номер ролика>&t=<секунда>. Приложение присылает { to: 'ivplay-player', cmd: play|pause|seek, value },
+ * Адрес: ?v=<номер ролика>&t=<секунда>&cc=<1 — с субтитрами>. Приложение присылает { to: 'ivplay-player', cmd: play|pause|seek|cc, value },
  * страница отвечает { from: 'ivplay-player', state, time, duration, title, author } или { error }. */
 (function () {
-  var q = {}, player = null, ready = false;
+  var q = {}, player = null, ready = false, cc = false;
   location.search.slice(1).split('&').forEach(function (x) { var p = x.split('='); q[p[0]] = decodeURIComponent(p[1] || ''); });
   if (!/^[\w-]{11}$/.test(q.v || '')) return;
+  cc = q.cc === '1';
 
   function send(o) { o.from = 'ivplay-player'; if (parent !== window) parent.postMessage(JSON.stringify(o), '*'); }
+  /* YouTube сам включает автоматические субтитры; показываем их, только если зритель просил */
+  function captions() { try { if (cc) player.loadModule('captions'); else player.unloadModule('captions'); } catch (x) { /* у ролика их нет */ } }
   function state() {
     if (!ready) return;
     var d = player.getVideoData ? player.getVideoData() || {} : {};
@@ -32,10 +35,11 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
   window.onYouTubeIframeAPIReady = function () {
     player = new YT.Player('p', {
       videoId: q.v,
-      playerVars: { autoplay: 1, controls: 1, rel: 0, playsinline: 1, fs: 0, disablekb: 1, hl: 'ru', start: Math.max(0, parseInt(q.t, 10) || 0) },
+      playerVars: { autoplay: 1, controls: 1, rel: 0, playsinline: 1, fs: 0, disablekb: 1, hl: 'ru', cc_lang_pref: 'ru', start: Math.max(0, parseInt(q.t, 10) || 0) },
       events: {
         onReady: function () { ready = true; player.playVideo(); state(); setInterval(state, 500); },
-        onStateChange: state,
+        onStateChange: function (e) { if (e.data === 1) captions(); state(); },
+        onApiChange: function () { if (!cc) captions(); },
         onError: function (e) { send({ error: e.data }); }
       }
     });
@@ -47,6 +51,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
     if (!d || d.to !== 'ivplay-player') return;
     if (d.cmd === 'play') player.playVideo();
     else if (d.cmd === 'pause') player.pauseVideo();
+    else if (d.cmd === 'cc') { cc = !!d.value; captions(); }
     else if (d.cmd === 'seek' && d.value >= 0) player.seekTo(Number(d.value), true);
   });
   var s = document.createElement('script');
