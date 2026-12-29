@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Player</title>
+<style>
+html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+#p, iframe { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border: 0; }
+</style>
+</head>
+<body>
+<div id="p"></div>
+<script>
+/* Официальный плеер YouTube для приложения на телевизоре.
+ * Адрес: ?v=<номер ролика>&t=<секунда>. Приложение присылает { to: 'ivplay-player', cmd: play|pause|seek, value },
+ * страница отвечает { from: 'ivplay-player', state, time, duration, title, author } или { error }. */
+(function () {
+  var q = {}, player = null, ready = false;
+  location.search.slice(1).split('&').forEach(function (x) { var p = x.split('='); q[p[0]] = decodeURIComponent(p[1] || ''); });
+  if (!/^[\w-]{11}$/.test(q.v || '')) return;
+
+  function send(o) { o.from = 'ivplay-player'; if (parent !== window) parent.postMessage(JSON.stringify(o), '*'); }
+  function state() {
+    if (!ready) return;
+    var d = player.getVideoData ? player.getVideoData() || {} : {};
+    send({ state: { '-1': 'loading', 0: 'ended', 1: 'playing', 2: 'paused', 3: 'buffering', 5: 'loading' }[player.getPlayerState()] || 'loading',
+      time: player.getCurrentTime() || 0, duration: player.getDuration() || 0, title: d.title || '', author: d.author || '' });
+  }
+  window.onYouTubeIframeAPIReady = function () {
+    player = new YT.Player('p', {
+      videoId: q.v,
+      playerVars: { autoplay: 1, controls: 1, rel: 0, playsinline: 1, fs: 0, disablekb: 1, hl: 'ru', start: Math.max(0, parseInt(q.t, 10) || 0) },
+      events: {
+        onReady: function () { ready = true; player.playVideo(); state(); setInterval(state, 500); },
+        onStateChange: state,
+        onError: function (e) { send({ error: e.data }); }
+      }
+    });
+  };
+  window.addEventListener('message', function (e) {
+    if (e.source !== parent || !ready) return;
+    var d;
+    try { d = JSON.parse(e.data); } catch (x) { return; }
+    if (!d || d.to !== 'ivplay-player') return;
+    if (d.cmd === 'play') player.playVideo();
+    else if (d.cmd === 'pause') player.pauseVideo();
+    else if (d.cmd === 'seek' && d.value >= 0) player.seekTo(Number(d.value), true);
+  });
+  var s = document.createElement('script');
+  s.src = 'https://www.youtube.com/iframe_api';
+  s.onerror = function () { send({ error: 'нет связи с YouTube' }); };
+  document.head.appendChild(s);
+})();
+</script>
+</body>
+</html>
